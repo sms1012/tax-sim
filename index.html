@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 개편 부동산 세금 시뮬레이터 (양도세 · 보유세)</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #18202c;
+      --sub: #5b667a;
+      --border: #e2e8f0;
+      --c1: #2563eb;
+      --c2: #e11d48;
+      --c3: #d97706;
+      --c4: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 14px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 20px; margin: 0; letter-spacing: -0.3px; }
+    .subtitle { font-size: 13px; color: var(--sub); margin: 4px 0 0; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active {
+      background: var(--c1);
+      color: #fff;
+      border-color: var(--c1);
+    }
+    button.share-btn {
+      background: #fee500;
+      border-color: #f5dc00;
+      color: #191919;
+    }
+    .sliders {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .slider-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .slider-val { color: var(--c1); font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--c1); cursor: pointer; }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fbfdff;
+    }
+    .stat-label { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+    .stat-num { font-size: 18px; font-weight: 800; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      margin-bottom: 8px;
+      color: var(--sub);
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    svg { width: 100%; height: auto; display: block; }
+    .note { font-size: 12px; color: var(--sub); line-height: 1.5; margin-top: 10px; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #18202c;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="header-row">
+        <div>
+          <h1>2026 개편 부동산 양도세 · 보유세 시뮬레이터</h1>
+          <p class="subtitle">총 보유기간 · 현 공시가격 · 실거주기간 슬라이더 조정 (단위: 백만 원)</p>
+        </div>
+        <div class="btn-row">
+          <button id="house1" class="active" onclick="setHouseMode(1)">1세대 1주택</button>
+          <button id="house2" onclick="setHouseMode(2)">다주택자</button>
+          <button class="share-btn" onclick="shareLink()">현재 조건 링크 복사</button>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-bottom: 8px;">
+        <button onclick="applyPreset(1200)">공시가 12억</button>
+        <button onclick="applyPreset(1400)">공시가 14억</button>
+        <button onclick="applyPreset(2000)">공시가 20억</button>
+      </div>
+
+      <div class="sliders">
+        <div class="slider-box">
+          <div class="slider-top"><span>총 보유기간</span><span class="slider-val" id="lblYears">12년</span></div>
+          <input type="range" id="inYears" min="1" max="20" step="1" value="12" oninput="onInputChange()" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>현 공시가격</span><span class="slider-val" id="lblPrice">14억 원</span></div>
+          <input type="range" id="inPrice" min="500" max="3000" step="50" value="1400" oninput="onInputChange()" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>실거주기간</span><span class="slider-val" id="lblRes">5년</span></div>
+          <input type="range" id="inRes" min="0" max="20" step="1" value="5" oninput="onInputChange()" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span>예상 양도차익</span><span class="slider-val" id="lblGain">5.0억 원</span></div>
+          <input type="range" id="inGain" min="100" max="2500" step="50" value="500" oninput="onInputChange()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="summary-grid">
+        <div class="stat">
+          <div class="stat-label">총 보유기간 말 양도세 (선택 조건)</div>
+          <div class="stat-num" id="sumCgtUser" style="color: var(--c1);">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">총 보유기간 누적 보유세 (선택 조건)</div>
+          <div class="stat-num" id="sumHoldUser" style="color: var(--c3);">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">총 세부담 합계 (양도세+누적보유세)</div>
+          <div class="stat-num" id="sumTotal" style="color: var(--c2);">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">추정 시세 (공시가 ÷ 0.7)</div>
+          <div class="stat-num" id="sumMarket" style="color: var(--c4);">-</div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i class="dot" style="background: var(--c1);"></i>양도세 (선택 실거주 반영)</span>
+        <span><i class="dot" style="background: var(--c2);"></i>양도세 (전 기간 비거주 비교)</span>
+        <span><i class="dot" style="background: var(--c3);"></i>누적 보유세 (선택 조건)</span>
+        <span><i class="dot" style="background: var(--c4);"></i>누적 보유세 (전 기간 실거주 비교)</span>
+      </div>
+
+      <svg id="chart" viewBox="0 0 860 360"></svg>
+
+      <p class="note">
+        * 2026년 12월 통과 세제개편안('27~'29 단계 시행) 구조를 반영한 모의 계산 예시입니다.
+        1세대 1주택 종부세 기본공제(실거주 14억·비거주 12억, 다주택 4억), 공정시장가액비율(70%, 다주택 80%),
+        실제 거주기간 중심 장기거주소득공제(연 8%, 최대 80%) 및 공시가격 연 3% 완만 상승을 가정합니다.
+      </p>
+    </div>
+  </div>
+  <div class="toast" id="toast">현재 설정 조건이 담긴 링크가 복사되었습니다.</div>
+
+  <script>
+    let houseMode = 1;
+
+    function fmtMoney(m) {
+      if (m >= 100) return (m / 100).toFixed(2).replace(/\.00$/, "") + "억 원 (" + Math.round(m).toLocaleString() + "백만)";
+      return Math.round(m).toLocaleString() + "백만 원";
+    }
+
+    function setHouseMode(mode) {
+      houseMode = mode;
+      document.getElementById("house1").classList.toggle("active", mode === 1);
+      document.getElementById("house2").classList.toggle("active", mode === 2);
+      render();
+    }
+
+    function applyPreset(priceMillion) {
+      document.getElementById("inPrice").value = priceMillion;
+      if (priceMillion === 1200) document.getElementById("inGain").value = 450;
+      if (priceMillion === 1400) document.getElementById("inGain").value = 500;
+      if (priceMillion === 2000) document.getElementById("inGain").value = 850;
+      render();
+    }
+
+    function onInputChange() {
+      const years = Number(document.getElementById("inYears").value);
+      const resEl = document.getElementById("inRes");
+      if (Number(resEl.value) > years) resEl.value = years;
+      render();
+    }
+
+    function calcPoint(t, price0, resYears, gain) {
+      const market = price0 / 0.7;
+      const over12Ratio = houseMode === 1 ? Math.max(0, (market - 1200) / market) : 1.0;
+
+      // 양도세 (선택 실거주 기간 t 시점 누적 거주연수 = Math.min(t, resYears))
+      const effRes = houseMode === 1 ? Math.min(t, resYears) : 0;
+      const resDeduct = houseMode === 1 ? Math.min(0.8, 0.08 * effRes) : 0;
+      const baseRate = houseMode === 1 ? 0.36 : 0.46;
+      const cgtUser = t < 2
+        ? gain * (houseMode === 1 ? 0.24 : 0.35)
+        : Math.max(houseMode === 1 && market <= 1200 ? 0 : 3, gain * over12Ratio * baseRate * (1 - resDeduct));
+
+      // 양도세 (전 기간 비거주 비교)
+      const cgtNonRes = t < 2
+        ? gain * (houseMode === 1 ? 0.28 : 0.38)
+        : Math.max(houseMode === 1 && market <= 1200 ? 0 : 5, gain * over12Ratio * (baseRate + 0.10));
+
+      // 연도별 보유세 누적 (1년차 ~ t년차 합산)
+      let holdUser = 0;
+      let holdFullRes = 0;
+      for (let y = 1; y <= t; y++) {
+        const pY = price0 * Math.pow(1.03, y - 1);
+        const propTax = pY * 0.0025; // 재산세 근사
+
+        // 선택 조건 종부세
+        const isResYear = houseMode === 1 && y <= resYears;
+        const deductUser = houseMode === 2 ? 400 : (isResYear ? 1400 : 1200);
+        const fmvRatio = houseMode === 2 ? 0.80 : 0.70;
+        const taxBaseUser = Math.max(0, (pY - deductUser) * fmvRatio);
+        const compUser = taxBaseUser * (houseMode === 2 ? 0.015 : 0.008);
+        holdUser += propTax + compUser;
+
+        // 전 기간 실거주 비교 종부세
+        const deductFull = houseMode === 2 ? 400 : 1400;
+        const taxBaseFull = Math.max(0, (pY - deductFull) * fmvRatio);
+        const compFull = taxBaseFull * (houseMode === 2 ? 0.015 : 0.008);
+        holdFullRes += propTax + compFull;
+      }
+
+      return { cgtUser, cgtNonRes, holdUser, holdFullRes };
+    }
+
+    function render() {
+      const years = Number(document.getElementById("inYears").value);
+      const price = Number(document.getElementById("inPrice").value);
+      const res = Number(document.getElementById("inRes").value);
+      const gain = Number(document.getElementById("inGain").value);
+
+      document.getElementById("lblYears").textContent = years + "년";
+      document.getElementById("lblPrice").textContent = (price / 100).toFixed(1).replace(/\.0$/, "") + "억 원";
+      document.getElementById("lblRes").textContent = res + "년";
+      document.getElementById("lblGain").textContent = (gain / 100).toFixed(1).replace(/\.0$/, "") + "억 원";
+
+      const pts = [];
+      for (let t = 1; t <= years; t++) {
+        pts.push({ t, ...calcPoint(t, price, res, gain) });
+      }
+
+      const last = pts[pts.length - 1];
+      document.getElementById("sumCgtUser").textContent = fmtMoney(last.cgtUser);
+      document.getElementById("sumHoldUser").textContent = fmtMoney(last.holdUser);
+      document.getElementById("sumTotal").textContent = fmtMoney(last.cgtUser + last.holdUser);
+      document.getElementById("sumMarket").textContent = ((price / 0.7) / 100).toFixed(1) + "억 원";
+
+      drawChart(pts);
+    }
+
+    function drawChart(pts) {
+      const svg = document.getElementById("chart");
+      const W = 860, H = 360, padL = 62, padR = 24, padT = 20, padB = 42;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      let maxY = 50;
+      pts.forEach(p => {
+        maxY = Math.max(maxY, p.cgtUser, p.cgtNonRes, p.holdUser, p.holdFullRes);
+      });
+      maxY = Math.ceil(maxY / 20) * 20;
+
+      const xOf = (t) => pts.length === 1 ? padL + plotW / 2 : padL + ((t - 1) / (pts.length - 1)) * plotW;
+      const yOf = (v) => padT + plotH - (v / maxY) * plotH;
+
+      let html = "";
+      for (let i = 0; i <= 5; i++) {
+        const val = (maxY / 5) * i;
+        const y = yOf(val);
+        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        html += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${Math.round(val)}</text>`;
+      }
+
+      pts.forEach(p => {
+        const x = xOf(p.t);
+        html += `<text x="${x}" y="${H - 14}" text-anchor="middle" font-size="11" fill="#64748b">${p.t}년</text>`;
+      });
+
+      const lines = [
+        { key: "cgtNonRes", color: "#e11d48", dash: "5,4" },
+        { key: "cgtUser", color: "#2563eb", dash: "" },
+        { key: "holdUser", color: "#d97706", dash: "" },
+        { key: "holdFullRes", color: "#059669", dash: "5,4" }
+      ];
+
+      lines.forEach(line => {
+        const d = pts.map((p, idx) => `${idx === 0 ? "M" : "L"} ${xOf(p.t)} ${yOf(p[line.key])}`).join(" ");
+        html += `<path d="${d}" fill="none" stroke="${line.color}" stroke-width="2.6" stroke-dasharray="${line.dash}"/>`;
+        pts.forEach(p => {
+          html += `<circle cx="${xOf(p.t)}" cy="${yOf(p[line.key])}" r="3.5" fill="${line.color}"/>`;
+        });
+      });
+
+      svg.innerHTML = html;
+    }
+
+    function shareLink() {
+      const url = new URL(window.location.href);
+      url.searchParams.set("m", houseMode);
+      url.searchParams.set("y", document.getElementById("inYears").value);
+      url.searchParams.set("p", document.getElementById("inPrice").value);
+      url.searchParams.set("r", document.getElementById("inRes").value);
+      url.searchParams.set("g", document.getElementById("inGain").value);
+      navigator.clipboard.writeText(url.toString()).then(() => {
+        const t = document.getElementById("toast");
+        t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 2200);
+      });
+    }
+
+    (function initFromUrl() {
+      const q = new URLSearchParams(window.location.search);
+      if (q.has("m")) setHouseMode(Number(q.get("m")) === 2 ? 2 : 1);
+      if (q.has("y")) document.getElementById("inYears").value = q.get("y");
+      if (q.has("p")) document.getElementById("inPrice").value = q.get("p");
+      if (q.has("r")) document.getElementById("inRes").value = q.get("r");
+      if (q.has("g")) document.getElementById("inGain").value = q.get("g");
+      render();
+    })();
+  </script>
+</body>
+</html>
