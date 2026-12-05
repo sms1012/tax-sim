@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 부동산 보유세·양도세 모의계산</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#f6f8fb;color:#18202c;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px}
+.wrap{max-width:960px;margin:0 auto}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
+.sub,.note{color:#5b667a;font-size:12px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+label{display:block;font-size:12px;font-weight:600}
+input[type=number],select{width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;background:#fff}
+.chk{display:flex;gap:6px;align-items:center;padding-top:18px}
+button{border:1px solid #f5dc00;background:#fee500;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}
+.stat{border:1px solid #e2e8f0;border-radius:10px;padding:12px}
+.stat b{display:block;font-size:19px;margin-top:4px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:right}
+th:first-child,td:first-child{text-align:left}
+tr.sel{background:#eff6ff;font-weight:700}
+svg{width:100%;height:auto;display:block}
+.legend span{margin-right:14px;font-size:12px;font-weight:700}
+#msg{color:#b91c1c;font-size:12px;margin-top:8px}
+#link{width:100%;margin-top:8px;display:none;padding:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>부동산 보유세 · 양도세 모의계산</h1>
+    <p class="sub">2026.12.2 국회 통과 세법 및 개편안 기준의 참고용 추정치입니다. 실제 고지세액·신고세액과 다를 수 있습니다. 금액 입력 단위는 <b>억 원</b>입니다.</p>
+  </div>
+
+  <div class="card"><h2>1. 주택과 소유자</h2><div class="grid">
+    <label>세대 보유 주택 수<select id="homes"><option value="1">1주택</option><option value="2">2주택</option><option value="3">3주택 이상 (재산세는 3채로 계산)</option></select></label>
+    <label>명의 (1주택만 선택 가능)<select id="joint"><option value="0">단독명의</option><option value="1">부부 공동명의 5:5</option></select></label>
+    <label>2027년 만 나이 (공동명의는 대표자)<input type="number" id="age" min="19" max="100" value="55"></label>
+    <label>팔 집의 취득 연도<input type="number" id="acq" min="1980" max="2026" value="2015"></label>
+    <label>2026년 말까지 실거주 연수<input type="number" id="past" min="0" max="46" value="5"></label>
+    <label class="chk"><input type="checkbox" id="live"> 2027년부터 팔 때까지 거주</label>
+    <label class="chk"><input type="checkbox" id="adjAcq"> 취득 당시 조정대상지역</label>
+    <label class="chk"><input type="checkbox" id="adjNow"> 현재·양도 시 조정대상지역</label>
+  </div></div>
+
+  <div class="card"><h2>2. 가격과 양도 시점</h2><div class="grid">
+    <label>팔 집의 2027년 공시가격<input type="number" id="pub" min="0.1" max="500" step="0.1" value="14"></label>
+    <label id="otherBox">나머지 주택 공시가격 합계<input type="number" id="other" min="0" max="1000" step="0.1" value="6"></label>
+    <label>취득가액<input type="number" id="buy" min="0" max="1000" step="0.1" value="15"></label>
+    <label>필요경비 (취득세·중개료 등)<input type="number" id="cost" min="0" max="100" step="0.1" value="0"></label>
+    <label>2027년에 팔 경우 예상 양도가<input type="number" id="sale" min="0.1" max="1000" step="0.1" value="20"></label>
+    <label>연간 가격 상승률 % (공시가·시세 공통)<input type="number" id="grow" min="-10" max="20" step="0.5" value="3"></label>
+    <label>양도 예정 연도<select id="year"></select></label>
+    <label class="chk"><input type="checkbox" id="afterJune" checked> 양도 연도 6월 1일 이후 매도</label>
+  </div></div>
+
+  <div class="card"><h2>3. 확정 전 가정 (바꿔서 비교 가능)</h2><div class="grid">
+    <label>종부세 세부담 상한<select id="cap"><option value="2">200% (개편안)</option><option value="1.5">150% (종전)</option></select></label>
+    <label>1주택 재산세 공정시장가액비율<select id="pfmv"><option value="special">43~45% 특례 연장 가정</option><option value="60">60% (특례 종료 가정)</option></select></label>
+    <label class="chk"><input type="checkbox" id="th14" checked> 1주택 공시 14억 이하는 종부세 제외</label>
+  </div>
+  <div style="margin-top:12px"><button id="share" type="button">현재 조건 링크 복사</button><input id="link" readonly></div>
+  <div id="msg"></div></div>
+
+  <div class="card"><h2 id="sumTitle"></h2><div class="grid">
+    <div class="stat">양도세 (지방소득세 포함)<b id="sCgt"></b></div>
+    <div class="stat">2027년부터 누적 보유세<b id="sHold"></b></div>
+    <div class="stat">합계<b id="sTot"></b></div>
+  </div></div>
+
+  <div class="card"><h2>양도 계산 내역</h2><div class="scroll"><table id="detail"></table></div></div>
+
+  <div class="card"><h2>양도 연도별 비교 (단위: 만 원)</h2>
+    <div class="legend"><span style="color:#2563eb">● 양도세</span><span style="color:#d97706">● 누적 보유세</span><span style="color:#e11d48">● 합계</span></div>
+    <svg id="chart" viewBox="0 0 860 320" role="img" aria-label="양도 연도별 세금 그래프"></svg>
+    <div class="scroll"><table id="years"></table></div>
+  </div>
+
+  <div class="card note">
+    <b>계산에 넣지 않았거나 단순화한 것</b><br>
+    · 연 단위 계산이라 보유·거주 기간의 월·일 차이는 반영하지 않습니다.<br>
+    · 일시적 2주택·상속·지방주택·임대주택 특례, 분양권·입주권, 다주택 공동명의는 제외했습니다.<br>
+    · 취학·근무·질병 등으로 인정받는 거주기간은 실거주 연수에 직접 더해 입력하세요.<br>
+    · 1주택이라도 거주 2년 미만이면 일반 장기공제율을 적용한다고 가정했습니다.<br>
+    · 재산세 과세표준상한제·세부담상한, 지역자원시설세는 제외했습니다.<br>
+    · 공정시장가액비율(종부세 70%·80%) 등 시행령 사항은 개편안 기준입니다.<br>
+    · 다주택 모드의 양도세는 입력한 "팔 집" 1채를 먼저 파는 경우이며, 매도 후 남은 주택의 보유세는 계산하지 않습니다.
+  </div>
+</div>
+
+<script id="engine">
+// 모든 금액 단위: 만 원
+function progressive(base, table) {
+  let tax = 0, prev = 0;
+  for (const [limit, rate] of table) {
+    if (base <= prev) break;
+    tax += (Math.min(base, limit) - prev) * rate;
+    prev = limit;
+  }
+  return tax;
+}
+const INCOME = [[1400,.06],[5000,.15],[8800,.24],[15000,.35],[30000,.38],[50000,.40],[100000,.42],[Infinity,.45]];
+const PROP_STD = [[6000,.001],[15000,.0015],[30000,.0025],[Infinity,.004]];
+const PROP_ONE = [[6000,.0005],[15000,.001],[30000,.002],[Infinity,.0035]];
+const LIMITS = [30000,60000,120000,250000,500000,940000,Infinity];
+const COMP = {
+  low2027:  [.005,.007,.013,.015,.020,.027,.035],
+  high2027: [.005,.007,.013,.020,.030,.040,.050],
+  unified:  [.005,.007,.013,.020,.030,.040,.050]
+};
+const compTable = (year, homes) =>
+  LIMITS.map((l, i) => [l, COMP[year >= 2028 ? "unified" : homes >= 3 ? "high2027" : "low2027"][i]]);
+
+const residence = (c, year) =>
+  Math.max(0, Math.min(year - c.acq, c.past + (c.live ? year - 2027 : 0)));
+
+function propertyTax(c, pub) {
+  const one = c.homes === 1;
+  const fmv = one && c.pfmv === "special" ? (pub <= 30000 ? .43 : pub <= 60000 ? .44 : .45) : .60;
+  const base = pub * fmv;
+  const main = progressive(base, one && pub <= 90000 ? PROP_ONE : PROP_STD);
+  return { main, std: progressive(base, PROP_STD), fmv, total: main * 1.2 + base * .0014 };
+}
+
+// 해당 연도 보유세. prev = 직전 연도의 (재산세 본세 + 종부세)
+function holdingTax(c, year, prev) {
+  const f = Math.pow(1 + c.grow, year - 2027);
+  const target = c.pub * f, other = c.homes === 1 ? 0 : c.other * f;
+  const total = target + other;
+  const list = c.homes === 1 ? [target]
+    : [target, ...Array(c.homes - 1).fill(other / (c.homes - 1))];
+  const props = list.map(p => propertyTax(c, p));
+  const sum = k => props.reduce((a, p) => a + p[k], 0);
+  const main = sum("main"), std = sum("std"), propTotal = sum("total");
+  const propFmv = props[0].fmv;
+
+  const fmv = year >= 2028 && c.homes > 1 && (c.homes >= 3 || c.adjNow) ? .80 : .70;
+  const table = compTable(year, c.homes);
+  // share: 지분, deduct: 기본공제, creditRate: 세액공제율
+  const person = (share, deduct, creditRate) => {
+    const base = Math.max(0, total * share - deduct) * fmv;
+    const gross = progressive(base, table);
+    const dup = std > 0 ? main * share * Math.min(1, base * propFmv * .004 / (std * share)) : 0;
+    const after = Math.max(0, gross - dup);
+    const limit = year === 2027 ? 800 : 600;
+    return after - Math.min(after * creditRate, limit);
+  };
+
+  let comp;
+  if (c.homes === 1) {
+    const res = residence(c, year), hold = year - c.acq, age = c.age + year - 2027;
+    const step = n => n >= 15 ? .5 : n >= 10 ? .4 : n >= 5 ? .2 : 0;
+    const ageRate = age >= 70 ? .4 : age >= 65 ? .3 : age >= 60 ? .2 : 0;
+    const period = year === 2027 ? Math.max(step(res), step(hold) / 2) : step(res);
+    comp = person(1, c.live ? 140000 : 120000, Math.min(.8, ageRate + period));
+    if (c.joint) comp = Math.min(comp, 2 * person(.5, c.live ? 90000 : 60000, 0));
+    if (c.th14 && total <= 140000) comp = 0;
+  } else {
+    // 거주 중이면 팔 집을 거주주택으로 봄
+    const ratio = c.live ? target / total : 0;
+    comp = person(1, 40000 + 50000 * ratio, 0);
+  }
+  if (prev != null) comp = Math.min(comp, Math.max(0, prev * c.cap - main));
+
+  return { property: propTotal, comp: comp * 1.2, total: propTotal + comp * 1.2, capBase: main + comp };
+}
+
+function transferTax(c, year) {
+  const price = c.sale * Math.pow(1 + c.grow, year - 2027);
+  const gain = price - c.buy - c.cost;
+  const hold = year - c.acq, res = residence(c, year);
+  const one = c.homes === 1;
+  const exempt = one && hold >= 2 && (!c.adjAcq || res >= 2);
+  const taxable = gain <= 0 ? 0 : !exempt ? gain : price <= 120000 ? 0 : gain * (price - 120000) / price;
+
+  let surcharge = 0;
+  if (!one && c.adjNow && hold >= 2) {
+    const i = year === 2027 ? 0 : year === 2028 ? 1 : 2;
+    surcharge = (c.homes === 2 ? [.05,.10,.20] : [.10,.15,.30])[i];
+  }
+
+  let rate = 0;
+  if (hold >= 3 && !surcharge) {
+    if (one && res >= 2) {
+      const h = Math.min(hold, 10), r = Math.min(res, 10);
+      rate = year === 2027 ? .04 * h + .04 * r : year === 2028 ? .02 * h + .06 * r : .08 * r;
+    } else {
+      const byHold = .02 * Math.min(hold, 15);
+      const byRes = res >= 2 ? .02 * Math.min(res, 15) : 0;
+      rate = year === 2027 ? byHold : year === 2028 ? Math.max(byHold / 2, byRes) : byRes;
+    }
+  }
+
+  const n = one && c.joint ? 2 : 1;
+  const share = 1 / n;
+  const capAmt = year === 2027 ? Infinity : (year === 2028 ? 200000 : 100000) * share;
+  const part = taxable * share;
+  const deduction = Math.min(part * rate, capAmt);
+  const basic = one && res >= 10 && price <= 300000 ? 2500 : 250;
+  const base = Math.max(0, part - deduction - basic);
+
+  let tax = progressive(base, INCOME) + base * surcharge;
+  if (hold < 2) tax = base * (hold < 1 ? .70 : .60);
+  const total = tax * n * 1.1;
+
+  return { price, gain, hold, res, exempt, taxable, rate, surcharge, n,
+           deduction: deduction * n, basic: Math.min(basic, part) * n, base: base * n, total };
+}
+
+function simulate(c, lastYear) {
+  const rows = [];
+  let prev = null, cum = 0;
+  for (let y = 2027; y <= lastYear; y++) {
+    const h = holdingTax(c, y, prev);
+    prev = h.capBase;
+    const before = cum;
+    cum += h.total;
+    const cg = transferTax(c, y);
+    const held = c.afterJune ? cum : before;
+    rows.push({ year: y, h, cg, cum: held, sum: held + cg.total });
+  }
+  return rows;
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const NUMS = ["age","acq","past","pub","other","buy","cost","sale","grow"];
+const CHECKS = ["live","adjAcq","adjNow","afterJune","th14"];
+const SELECTS = ["homes","joint","year","cap","pfmv"];
+for (let y = 2027; y <= 2040; y++) $("year").add(new Option(y + "년", y));
+
+const money = v => {
+  const m = Math.round(v);
+  if (m < 10000) return m.toLocaleString() + "만 원";
+  const rest = m % 10000;
+  return Math.floor(m / 10000).toLocaleString() + "억" + (rest ? " " + rest.toLocaleString() + "만" : "") + " 원";
+};
+const num = v => Math.round(v).toLocaleString();
+
+function read() {
+  const msgs = [];
+  const v = {};
+  for (const id of NUMS) {
+    const el = $(id);
+    let x = Number(el.value);
+    if (el.value === "" || !Number.isFinite(x)) x = Number(el.defaultValue);
+    const y = Math.min(Number(el.max), Math.max(Number(el.min), x));
+    if (y !== x) msgs.push("입력 범위를 벗어난 값은 한도에 맞춰 계산했습니다.");
+    v[id] = y;
+  }
+  v.acq = Math.floor(v.acq);
+  if (v.past > 2027 - v.acq) {
+    v.past = 2027 - v.acq;
+    msgs.push("실거주 연수가 보유기간보다 길어 " + v.past + "년으로 계산했습니다.");
+  }
+  for (const id of ["pub","other","buy","cost","sale"]) v[id] *= 10000;
+  v.grow /= 100;
+  for (const id of CHECKS) v[id] = $(id).checked;
+  v.homes = Number($("homes").value);
+  v.joint = v.homes === 1 && $("joint").value === "1";
+  v.year = Number($("year").value);
+  v.cap = Number($("cap").value);
+  v.pfmv = $("pfmv").value;
+  $("msg").textContent = [...new Set(msgs)].join(" ");
+  return v;
+}
+
+function render() {
+  const c = read();
+  $("joint").disabled = c.homes !== 1;
+  $("otherBox").style.display = c.homes === 1 ? "none" : "block";
+  const rows = simulate(c, Math.max(2036, c.year));
+  const s = rows[c.year - 2027], g = s.cg;
+  $("sumTitle").textContent = c.year + "년에 팔 경우";
+  $("sCgt").textContent = money(g.total);
+  $("sHold").textContent = money(s.cum);
+  $("sTot").textContent = money(s.sum);
+
+  const detail = [
+    ["예상 양도가", money(g.price)],
+    ["양도차익", g.gain < 0 ? "손실 (세금 없음)" : money(g.gain)],
+    ["보유 / 거주 연수", g.hold + "년 / " + g.res + "년"],
+    ["1세대 1주택 비과세 요건", g.exempt ? "충족 (12억 초과분 과세)" : "해당 없음"],
+    ["과세대상 양도차익", money(g.taxable)],
+    ["장기공제율", Math.round(g.rate * 100) + "%"],
+    ["장기공제액", money(g.deduction)],
+    ["기본공제" + (g.n === 2 ? " (2인 합계)" : ""), money(g.basic)],
+    ["과세표준" + (g.n === 2 ? " (2인 합계)" : ""), money(g.base)],
+    ["다주택 중과 가산", g.surcharge ? "+" + Math.round(g.surcharge * 100) + "%p" : "없음"],
+    [c.year + "년 재산세 등", money(s.h.property)],
+    [c.year + "년 종부세+농특세", money(s.h.comp)]
+  ];
+  $("detail").innerHTML = detail.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+
+  $("years").innerHTML = "<tr><th>양도 연도</th><th>그해 보유세</th><th>누적 보유세</th><th>양도세</th><th>합계</th></tr>" +
+    rows.map(r => `<tr class="${r.year === c.year ? "sel" : ""}"><td>${r.year}</td><td>${num(r.h.total)}</td><td>${num(r.cum)}</td><td>${num(r.cg.total)}</td><td>${num(r.sum)}</td></tr>`).join("");
+  draw(rows);
+}
+
+function draw(rows) {
+  const L = 80, R = 24, T = 14, B = 30, W = 860, H = 320;
+  const max = Math.max(100, ...rows.map(r => r.sum)) * 1.08;
+  const x = i => L + i / (rows.length - 1) * (W - L - R);
+  const y = v => T + (1 - v / max) * (H - T - B);
+  let out = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = max / 4 * i;
+    out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e2e8f0"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="#64748b">${num(v)}</text>`;
+  }
+  const step = Math.ceil(rows.length / 10);
+  rows.forEach((r, i) => {
+    if (i % step === 0) out += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#64748b">${r.year}</text>`;
+  });
+  for (const [get, color] of [[r => r.cg.total, "#2563eb"], [r => r.cum, "#d97706"], [r => r.sum, "#e11d48"]]) {
+    out += `<polyline fill="none" stroke="${color}" stroke-width="2.5" points="${rows.map((r, i) => x(i) + "," + y(get(r))).join(" ")}"/>`;
+    rows.forEach((r, i) => { out += `<circle cx="${x(i)}" cy="${y(get(r))}" r="3.5" fill="${color}"><title>${r.year}년 ${money(get(r))}</title></circle>`; });
+  }
+  $("chart").innerHTML = out;
+}
+
+$("share").addEventListener("click", async () => {
+  const url = new URL(location.href);
+  for (const id of [...NUMS, ...SELECTS]) url.searchParams.set(id, $(id).value);
+  for (const id of CHECKS) url.searchParams.set(id, $(id).checked ? "1" : "0");
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    $("share").textContent = "복사했습니다";
+    setTimeout(() => $("share").textContent = "현재 조건 링크 복사", 2000);
+  } catch (e) {
+    $("link").style.display = "block";
+    $("link").value = url.toString();
+    $("link").select();
+  }
+});
+
+const q = new URLSearchParams(location.search);
+for (const id of NUMS) if (q.has(id)) $(id).value = q.get(id);
+for (const id of CHECKS) if (q.has(id)) $(id).checked = q.get(id) === "1";
+for (const id of SELECTS) if (q.has(id) && [...$(id).options].some(o => o.value === q.get(id))) $(id).value = q.get(id);
+document.querySelectorAll("input:not(#link),select").forEach(el => el.addEventListener("change", render));
+render();
+</script>
+</body>
+</html>
